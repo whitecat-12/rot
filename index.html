@@ -661,17 +661,50 @@ const S = {
 /* ============================================================
    UPLOAD
    ============================================================ */
+async function shrink(file, max = 1600, q = 0.85) {
+  const OK = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  const name = (file.name || 'foto').replace(/\.[^.]+$/, '');
+  try {
+    if (file.type === 'image/gif') return file;
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';            // latar putih untuk PNG/WEBP transparan
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+    if (!blob) throw new Error('konversi gagal');
+    return new File([blob], name + '.jpg', { type: 'image/jpeg' });   // semua jadi .jpg
+  } catch {
+    if (OK.includes(file.type)) return file;   // format umum tetap dikirim apa adanya
+    throw new Error('Format foto tidak didukung (' + (file.type || file.name.split('.').pop() || 'tidak dikenal') + '). Gunakan JPG, PNG, atau WEBP.');
+  }
+}
+
 async function upload(kind, file) {
+  file = await shrink(file);
   const fd = new FormData();
   fd.append('file', file);
   const t = await auth.currentUser.getIdToken();
-  const r = await fetch(WORKER + '/upload/' + kind, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + t },
-    body: fd
-  });
+  let r;
+  for (let i = 0; i < 2; i++) {
+    try {
+      r = await fetch(WORKER + '/upload/' + kind, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + t },
+        body: fd
+      });
+      break;
+    } catch (e) {
+      if (i) throw new Error('Server upload tidak terjangkau. Cek koneksi lalu coba lagi.');
+      await new Promise(res => setTimeout(res, 800));
+    }
+  }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || 'Upload gagal');
+  if (!r.ok) throw new Error(j.error || 'Upload gagal (' + r.status + ')');
   return j.file_id;
 }
 
