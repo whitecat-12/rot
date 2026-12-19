@@ -75,6 +75,41 @@ img{max-width:100%; display:block}
   .nav-btn i{font-size:17px}
 }
 
+/* ---------- Header (Profil + Keluar) ---------- */
+#top{
+  position:sticky; top:0; z-index:20;
+  display:flex; justify-content:space-between; align-items:center; gap:8px;
+  background:var(--brand-3); color:#fff;
+  padding:calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+}
+.top-btn{
+  display:inline-flex; align-items:center; gap:8px;
+  background:rgba(255,255,255,.08); color:#fff;
+  border:1px solid rgba(255,255,255,.16); border-radius:999px;
+  padding:5px 12px 5px 5px; cursor:pointer; font-weight:600; font-size:13px;
+  transition:background .15s; min-width:0;
+}
+.top-btn:hover{background:rgba(255,255,255,.16)}
+.top-btn.on{background:var(--accent); color:#1a1200; border-color:var(--accent)}
+.top-btn.out{padding:7px 14px}
+.top-btn.out:active{background:var(--bad); border-color:var(--bad)}
+.top-btn i{font-size:14px}
+.top-name{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:42vw}
+.avatar{
+  width:26px; height:26px; border-radius:50%; flex:none;
+  display:grid; place-items:center;
+  background:var(--accent); color:#1a1200;
+  font:700 14px 'Barlow Condensed', sans-serif;
+}
+.top-btn.on .avatar{background:#1a1200; color:var(--accent)}
+.profile-card{text-align:center; padding:18px 12px}
+.profile-card .avatar{width:64px; height:64px; font-size:30px; margin:0 auto 10px}
+.profile-card h2{font-size:22px}
+.kv{display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--line-2); font-size:13px}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--muted)}
+.kv span:last-child{font-weight:600; text-align:right; word-break:break-all}
+
 /* ---------- Generic ---------- */
 .page-head{margin:2px 0 9px}
 .page-head h2{font-size:20px}
@@ -565,6 +600,7 @@ const I = {
   upload: '<i class="fa-solid fa-cloud-arrow-up"></i>',
   check:  '<i class="fa-solid fa-check"></i>',
   x:      '<i class="fa-solid fa-xmark"></i>',
+  user:   '<i class="fa-solid fa-user"></i>',
   empty:  '<i class="fa-solid fa-box-open"></i>'
 };
 
@@ -942,8 +978,9 @@ function render() {
   const root = $('#app');
   if (!S.user) { root.innerHTML = authView(); return; }
   if (!document.getElementById('page')) {
-    root.innerHTML = `<main id="page"></main><nav id="nav"></nav>`;
+    root.innerHTML = `<header id="top"></header><main id="page"></main><nav id="nav"></nav>`;
   }
+  renderTop();
   renderNav();
   renderPage();
 }
@@ -954,20 +991,45 @@ function renderNav() {
     ['admin-dashboard', 'Dashboard', I.dash],
     ['admin-units', 'Unit', I.bike],
     ['admin-apps', 'Pengajuan', I.inbox],
-    ['admin-cons', 'Kontrak', I.doc],
-    ['admin-late', 'Tunggakan', I.alert]
+    ['admin-cons', 'Kontrak', I.doc]
   ] : [
     ['catalog', 'Katalog', I.bike],
     ['mine', 'Kontrak', I.doc]
   ];
-  const active = ['unit', 'apply'].includes(S.page) ? 'catalog' : S.page;
+  const active = ['unit', 'apply'].includes(S.page) ? 'catalog' : S.page === 'admin-late' ? 'admin-cons' : S.page;
   $('#nav').innerHTML = items.map(([k, label, icon]) => `
     <button class="nav-btn ${active === k ? 'on' : ''}" data-action="nav" data-page="${k}" aria-label="${label}">
       ${icon}<span>${label}</span>
-    </button>`).join('') + `
-    <button class="nav-btn" data-action="logout" aria-label="Keluar">
-      ${I.logout}<span>Keluar</span>
-    </button>`;
+    </button>`).join('');
+}
+
+function renderTop() {
+  const name = S.profile?.name || S.user?.email || 'Profil';
+  const ini = (name.trim()[0] || '?').toUpperCase();
+  $('#top').innerHTML = `
+    <button class="top-btn ${S.page === 'profile' ? 'on' : ''}" data-action="nav" data-page="profile" aria-label="Profil">
+      <span class="avatar">${esc(ini)}</span><span class="top-name">${esc(name.split(' ')[0])}</span>
+    </button>
+    <button class="top-btn out" data-action="logout" aria-label="Keluar">${I.logout}<span>Keluar</span></button>`;
+}
+
+function profileHTML() {
+  const name = S.profile?.name || '-';
+  const admin = S.role === 'admin';
+  const aktif = S.cons.filter(c => c.status === 'aktif').length;
+  return `
+    <div class="page-head"><h2>Profil</h2></div>
+    <div class="card profile-card">
+      <div class="avatar">${esc((name.trim()[0] || '?').toUpperCase())}</div>
+      <h2>${esc(name)}</h2>
+      <div style="margin-top:6px"><span class="tag ${admin ? 'warn' : 'ok'}">${admin ? 'Admin dealer' : 'Pelanggan'}</span></div>
+    </div>
+    <div class="card">
+      <div class="kv"><span>Nama</span><span>${esc(name)}</span></div>
+      <div class="kv"><span>Email</span><span>${esc(S.user?.email || '-')}</span></div>
+      <div class="kv"><span>Peran</span><span>${admin ? 'Admin' : 'Pelanggan'}</span></div>
+      ${admin ? '' : `<div class="kv"><span>Kontrak aktif</span><span>${aktif}</span></div>`}
+    </div>`;
 }
 
 /* ============================================================
@@ -1008,6 +1070,7 @@ function pageHTML() {
     return `<div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div>`;
   }
   switch (S.page) {
+    case 'profile': return profileHTML();
     case 'catalog': return catalogHTML();
     case 'unit': return unitDetailHTML();
     case 'apply': return applyHTML();
