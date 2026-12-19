@@ -95,9 +95,8 @@ const A=window.A={
       if(S.authMode==='login'){await signInWithEmailAndPassword(auth,email,pw)}
       else{
         const name=$('#nm').value.trim();if(!name)return toast('Isi nama lengkap.');
-        const first=(await getDocs(query(collection(db,'users'),limit(1)))).empty;
         const c=await createUserWithEmailAndPassword(auth,email,pw);
-        await setDoc(doc(db,'users',c.user.uid),{name,email,role:first?'admin':'customer'});
+        await setDoc(doc(db,'users',c.user.uid),{name,email,role:'customer'});
       }
     }catch(e){toast('Gagal masuk: '+e.code)}
   },
@@ -200,7 +199,7 @@ function authView(){
   <label>Email</label><input id="em" type="email" autocomplete="email"><label>Kata sandi</label><input id="pw" type="password" autocomplete="${reg?'new-password':'current-password'}">
   <button class="b" style="width:100%" onclick="A.submitAuth()">${reg?'Buat akun':'Masuk'}</button>
   <p class="mute" style="text-align:center;margin-bottom:0"><a href="#" onclick="A.mode('${reg?'login':'register'}');return false">${reg?'Sudah punya akun? Masuk':'Belum punya akun? Daftar'}</a></p></div>
-  ${reg?'<p class="mute">Akun pertama yang terdaftar otomatis menjadi admin dealer.</p>':''}</div>`;
+  </div>`;
 }
 function adminUnits(){
   return `<div class="card"><h2>Tambah unit</h2>
